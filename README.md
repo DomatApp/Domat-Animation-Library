@@ -27,6 +27,7 @@ Każdy element może mieć `id` (wymagane, jeśli ma być animowany).
 | `arc` | `cx,cy,r,startAngle,sweepAngle` (stopnie, 0° = w prawo, dodatnie = zgodnie z zegarem), `sector:true` = wycinek koła, `stroke`, `fill` |
 | `path` | `d` – tylko bezwzględne komendy `M L Q C Z`, np. `"M 10 10 L 100 10 Q 150 50 100 90 Z"` |
 | `text` | `x,y,text,size,color,anchor` (`start`/`middle`/`end`), `bold`, `italic`, `maxWidth`; `y` to środek linii; `\n` = nowa linia. Matematyka przez Unicode: `x²`, `√`, `π`, `≤`, `½`, `°`, `∠` |
+| `group` | niewidoczny element grupujący (wymaga `id`); inne elementy wskazują go w polu `parent` i dziedziczą jego animację; opcjonalnie `pivotX,pivotY` |
 | `graph` | patrz niżej |
 
 ### `graph` – układ współrzędnych z wykresami
@@ -56,10 +57,18 @@ Każdy element może mieć `id` (wymagane, jeśli ma być animowany).
   - `reveal` 0–1 (tekst pisany litera po literze),
   - `dx`, `dy` (przesunięcie w jednostkach płótna),
   - `rotation` (stopnie, wokół środka elementu),
-  - `scale` (skala wokół środka elementu).
+  - `scale` (skala wokół środka elementu lub punktu `pivotX`/`pivotY`),
+  - `scaleX`, `scaleY` (skala w poziomie/pionie, np. mruganie albo rozciąganie przy skoku).
 - `curve`: `linear` (domyślnie), `easeIn`, `easeOut`, `easeInOut`, `bounce`, `elastic` – krzywa dla odcinka kończącego się na tej klatce.
 - Pokazuj kroki rozumowania po kolei: najpierw rysunek, potem kolejne elementy/napisy co ~1–2 s.
   Elementy, które mają pojawić się później, zaczynaj od `opacity` 0 (lub `draw` 0).
+
+## Grupy i punkt obrotu
+- Każdy element może mieć `pivotX`, `pivotY` – punkt, wokół którego obraca się i skaluje (domyślnie środek elementu).
+- Każdy element może mieć `parent` – `id` innego elementu (zwykle `group`). Dziecko dostaje najpierw
+  transformację rodzica (przesunięcie, obrót, skala, przezroczystość), a potem własną. Dzięki temu np.
+  cały pączek skacze (`dy` na grupie), a jego oko mruga niezależnie (`scaleY` na grupie oka).
+  Maksymalnie 4 poziomy zagnieżdżenia.
 
 ## Zasady
 - Maksymalnie ~60 elementów. Czytelne rozmiary tekstu (≥ 14). Dobry kontrast.

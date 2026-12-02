@@ -96,7 +96,7 @@ class SceneElement {
 // Animacja: ścieżki (tracks) z klatkami kluczowymi
 // ---------------------------------------------------------------------------
 
-const _animProps = {'opacity', 'dx', 'dy', 'rotation', 'scale', 'draw', 'reveal'};
+const _animProps = {'opacity', 'dx', 'dy', 'rotation', 'scale', 'scaleX', 'scaleY', 'draw', 'reveal'};
 
 Curve _curveByName(String? n) {
   switch (n) {
@@ -219,6 +219,7 @@ class Scene {
   /// Przyjmuje Map albo String z JSON-em (także owinięty w ```json ... ```).
   /// Zwraca null, jeśli JSON jest nie do użycia – wtedy warto poprosić model o poprawkę.
   static Scene? tryParse(Object? json) {
+    if (json is Scene) return json; // gotowy obiekt (np. z DonutLogo.toScene) przechodzi bez zmian
     try {
       var v = json;
       if (v is String) {

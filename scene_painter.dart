@@ -13,6 +13,8 @@ class ScenePainter extends CustomPainter {
   final Scene scene;
   final double time;
 
+  late final Map<String, SceneElement> _byId = {for (final e in scene.elements) e.id: e};
+
   @override
   void paint(Canvas canvas, Size size) {
     final k = math.min(size.width / scene.width, size.height / scene.height);
@@ -36,7 +38,24 @@ class ScenePainter extends CustomPainter {
   // -------------------------------------------------------------------------
 
   void _drawElement(Canvas canvas, SceneElement e, _Props p) {
-    if (p.opacity <= 0) return;
+    // Łańcuch element → rodzic → dziadek (maks. 4 poziomy). Transformacje rodziców
+    // są stosowane jako pierwsze (od najbardziej zewnętrznego).
+    final nodes = <_Node>[_Node(e, p)];
+    var cur = e;
+    for (var i = 0; i < 4; i++) {
+      final pid = cur.data['parent']?.toString();
+      final parent = pid == null ? null : _byId[pid];
+      if (parent == null) break;
+      final values = scene.animation?.valuesFor(parent.id, time) ?? const <String, double>{};
+      nodes.add(_Node(parent, _Props(values)));
+      cur = parent;
+    }
+    var opacity = 1.0;
+    for (final n in nodes) {
+      opacity *= n.p.opacity;
+    }
+    if (opacity <= 0) return;
+
     final _Drawable? d;
     switch (e.type) {
       case 'text':
@@ -51,16 +70,22 @@ class ScenePainter extends CustomPainter {
     if (d == null) return;
 
     canvas.save();
-    canvas.translate(p.dx, p.dy);
-    if (p.rotation != 0 || p.scale != 1) {
-      final c = d.bounds.center;
-      canvas.translate(c.dx, c.dy);
-      canvas.rotate(p.rotation * math.pi / 180);
-      canvas.scale(p.scale);
-      canvas.translate(-c.dx, -c.dy);
+    for (final n in nodes.reversed) {
+      final own = identical(n.e, e);
+      // punkt obrotu/skali: pivotX/pivotY elementu, a w razie braku środek własnego kształtu
+      final pivotX = asNum(n.e.data['pivotX']) ?? (own ? d.bounds.center.dx : 0.0);
+      final pivotY = asNum(n.e.data['pivotY']) ?? (own ? d.bounds.center.dy : 0.0);
+      final q = n.p;
+      canvas.translate(q.dx, q.dy);
+      if (q.rotation != 0 || q.scale != 1 || q.scaleX != 1 || q.scaleY != 1) {
+        canvas.translate(pivotX, pivotY);
+        canvas.rotate(q.rotation * math.pi / 180);
+        canvas.scale(q.scale * q.scaleX, q.scale * q.scaleY);
+        canvas.translate(-pivotX, -pivotY);
+      }
     }
-    final layer = p.opacity < 1;
-    if (layer) canvas.saveLayer(null, Paint()..color = Color.fromRGBO(0, 0, 0, p.opacity));
+    final layer = opacity < 1;
+    if (layer) canvas.saveLayer(null, Paint()..color = Color.fromRGBO(0, 0, 0, opacity));
     d.draw(canvas);
     if (layer) canvas.restore();
     canvas.restore();
@@ -429,11 +454,19 @@ class _Props {
         dx = m['dx'] ?? 0.0,
         dy = m['dy'] ?? 0.0,
         rotation = m['rotation'] ?? 0.0,
-        scale = (m['scale'] ?? 1.0).clamp(0.0, 20.0).toDouble(),
+        scale = (m['scale'] ?? 1.0).clamp(0.001, 20.0).toDouble(),
+        scaleX = (m['scaleX'] ?? 1.0).clamp(0.001, 20.0).toDouble(),
+        scaleY = (m['scaleY'] ?? 1.0).clamp(0.001, 20.0).toDouble(),
         draw = (m['draw'] ?? 1.0).clamp(0.0, 1.0).toDouble(),
         reveal = (m['reveal'] ?? 1.0).clamp(0.0, 1.0).toDouble();
 
-  final double opacity, dx, dy, rotation, scale, draw, reveal;
+  final double opacity, dx, dy, rotation, scale, scaleX, scaleY, draw, reveal;
+}
+
+class _Node {
+  _Node(this.e, this.p);
+  final SceneElement e;
+  final _Props p;
 }
 
 class _Drawable {
